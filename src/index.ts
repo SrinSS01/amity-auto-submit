@@ -1,4 +1,4 @@
-import { launch, Page } from 'puppeteer-core';
+import { ElementHandle, launch, Page, TimeoutError } from 'puppeteer-core';
 import * as readline from "node:readline";
 import { CourseData } from "./types";
 
@@ -76,32 +76,102 @@ async function listAllModuleContent(page: Page, selectedModuleNumber: number): P
 		return acc;
 	}, { pages: [], quizes: [] });
 
-	// console.log({ pages });
-	// console.log({ quizes });
+	console.log(`${pages.length} pages and ${quizes.length} quizes are found.`);
 
 	try {
-		const openPages = await new Promise<boolean>(resolve => stdio.question('Do you want to open module pages? (y/n)', answer => resolve(answer.toLowerCase() === 'y')));
+		if (pages.length > 0) {
+			const openPages = await new Promise<boolean>(resolve => stdio.question('Do you want to open module pages? (y/n)', answer => resolve(answer.toLowerCase() === 'y')));
 
-		if ( openPages ) {
-			console.log('\nOpening module pages...');
-			for ( const { href, isComplete } of pages ) {
-				if ( href && !isComplete ) {
-					await page.goto(href, { waitUntil: 'networkidle0' });
+			if ( openPages ) {
+				console.log('\nOpening module pages...');
+				for ( const { href, isComplete } of pages ) {
+					if ( !href || isComplete ) {
+						continue;
+					}
+					if (href.startsWith("#")) {
+						await page.evaluate(href => {
+							const el = document.querySelector<HTMLAnchorElement>(`a[href="${href}"]`);
+							if (el) {
+								el.scrollIntoView({ block: "center" });
+								el.click();
+							}
+						}, href);
+					} else {
+						await page.goto(href, { waitUntil: "networkidle0" });
+					}
 				}
 			}
 		}
 
-		const openQuizzes = await new Promise<boolean>(resolve => stdio.question('Do you want to open module quizzes? (y/n)', answer => resolve(answer.toLowerCase() === 'y')));
+		if (quizes.length > 0) {
+			const openQuizzes = await new Promise<boolean>(resolve => stdio.question('Do you want to open module quizzes? (y/n)', answer => resolve(answer.toLowerCase() === 'y')));
 
-		if ( openQuizzes ) {
-			console.log('\nOpening module quizzes...');
-			for ( const { href, isComplete } of quizes ) {
-				if ( href && !isComplete ) {
+			if ( openQuizzes ) {
+				console.log('\nOpening module quizzes...');
+				for ( const { href, isComplete } of quizes ) {
+					if ( !href || isComplete ) {
+						continue;
+					}
+					console.log({ href, isComplete });
 					const newPage = await page.browser().newPage();
 					await newPage.goto(href, { waitUntil: 'networkidle0' });
 					const attemptButton = await newPage.$("button[type='submit']");
-					if ( attemptButton ) {
-						await attemptButton.click();
+					if (!attemptButton) return;
+					try {
+						await Promise.all([
+							newPage.waitForNavigation(),
+							attemptButton.click()
+						]);
+						console.log("Clicked on attempt button")
+					} catch ( e ) {
+						const startAttempt = await newPage.waitForSelector("input[value='Start attempt']")
+						if ( startAttempt ) {
+							await Promise.all([
+								newPage.waitForNavigation(),
+								startAttempt.click()
+							]);
+							console.log("Clicked on start attempt button")
+						}
+					}
+
+					console.log("Attempt started")
+					const qDivs = await newPage.$$("form div[id^='question-']");
+					const questions = await Promise.all(qDivs.map(async q => {
+							const answers = await Promise.all(Array.from(await q.$$(".answer > div")).map(async answer => await answer.$eval("div[data-region='answer-label']", el => ({
+									input: el.id,
+									label: el.textContent!.replace(/\s+/g, " ").trim(),
+								}))
+							));
+							return ( {
+								qText: ( await q.$eval(".qtext", el => el.textContent!.trim()) ),
+								answers: answers.reduce((acc, obj) => {
+									const option = obj.label.split(". ")[0];
+									acc.set(option, {
+										input: obj.input, label: obj.label
+									});
+									return acc;
+								}, new Map<string, { input: string, label: string }>)
+							} );
+						}
+					));
+					const query = questions.map(({qText, answers}, index) => 'Q' + (index + 1) + ' ' + qText + '\n' + answers.entries().map(ans => ans[1].label).reduce((acc, obj) => acc.concat(obj).concat('\n'), "")).join("\n");
+					const myHeaders = new Headers();
+					myHeaders.append("Content-Type", "application/json");
+					const requestOptions = {
+						method: "POST",
+						headers: myHeaders,
+						body: JSON.stringify({
+							message: query,
+						}),
+					};
+					const result = await fetch("https://l83cdtk7-8080.inc1.devtunnels.ms/query", requestOptions);
+					const { answer }: { answer: string } = await result.json();
+					const matches = answer.matchAll(/Q(?<q>\d+) +-> +(?<a>[A-Ea-e])/g).map(it => it.groups);
+					for ( const ans of matches ) {
+						const { q, a } = ans as { q: string, a: string };
+						const radioButtonId = questions[Number(q) - 1].answers.get(a)?.input;
+						await newPage.click(`div[id="${radioButtonId}"]`)
+						console.log(`Clicked Q${q} -> ${a}`);
 					}
 				}
 			}
@@ -125,7 +195,7 @@ async function selectModule(page: Page) {
 			if (!anchor) continue;
 
 			const title = anchor.textContent?.trim(); // Get the text content and trim whitespace
-			if (!!title && title.startsWith(filterText)) {
+			if (!!title /*&& title.startsWith(filterText)*/) {
 				// Get the module number from the data-number attribute
 				const moduleNumber = parseInt(section.getAttribute('data-number') || '0', 10);
 
