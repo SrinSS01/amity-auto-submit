@@ -271,7 +271,7 @@ async function listAllModuleContent( page: Page, selectedModuleNumber: number ):
 								},
 								...query
 							],
-							"model": "gpt-5.4-2026-03-05",
+							"model": process.env["MODEL_NAME"],
 							"max_completion_tokens": 8096,
 							"reasoning_effort": "high"
 						} ),
