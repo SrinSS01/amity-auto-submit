@@ -1,18 +1,23 @@
 {
-    "name": "amity-auto-submit",
-    "version": "1.0.0",
-    "description": "",
-    "main": "index.js",
-    "scripts": {
-        "build": "tsc",
-        "start": "npm run build && node dist/index.js"
-    },
-    "keywords": [],
-    "author": "",
-    "license": "ISC",
-    "type": "commonjs",
-    "dependencies": {
-        "puppeteer-core": "^24.7.2",
-        "typescript": "^5.8.3"
-    }
+	"name": "amity-auto-submit",
+	"version": "1.0.0",
+	"description": "",
+	"main": "index.js",
+	"scripts": {
+		"build": "tsc",
+		"dev": "tsx --env-file=.env src/index.ts",
+		"dev:prompt": "tsx --env-file=.env src/prompts.ts"
+	},
+	"keywords": [],
+	"author": "",
+	"license": "ISC",
+	"type": "commonjs",
+	"dependencies": {
+		"@inquirer/prompts": "^8.5.1",
+		"puppeteer-core": "^24.43.1",
+		"typescript": "^5.9.3"
+	},
+	"devDependencies": {
+		"tsx": "^4.22.4"
+	}
 }

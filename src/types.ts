@@ -1,9 +1,9 @@
 import { ElementHandle } from "puppeteer-core";
 
 export interface ModuleData {
-	index: number;
 	name: string;
-	sectionElement: ElementHandle<Element>; // Handle to the main module section div
+	url?: string | undefined;
+	index: number
 }
 
 export interface ItemData {
@@ -13,9 +13,8 @@ export interface ItemData {
 	type?: string; // Optional: e.g., 'Quiz', 'Page', 'Feedback' (can infer from link/icon)
 }
 
-export interface CourseData<T extends Node> {
+export interface CourseData {
 	index: number;
 	name: string;
-	buttonElement: ElementHandle<T>;
-	url?: string; // Optional: Store the course view URL
+	url: string | undefined;
 }
