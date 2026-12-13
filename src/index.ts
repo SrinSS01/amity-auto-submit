@@ -141,7 +141,8 @@ async function listAllModuleContent( page: Page, selectedModuleNumber: number ):
 					// console.log( { href, isComplete } );
 					const newPage = await page.browser().newPage();
 					await newPage.goto( href, { waitUntil: 'networkidle0' } );
-					const attemptButton = await newPage.$( "button[type='submit']" );
+					// const attemptButton = await newPage.$( "button[type='submit']" );
+					const attemptButton = await newPage.$( "form[action$=\"/mod/quiz/startattempt.php\"] button[type=\"submit\"]" );
 					if ( !attemptButton ) return;
 					try {
 						await Promise.all( [
