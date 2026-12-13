@@ -1,5 +1,9 @@
-import { select, confirm } from "@inquirer/prompts";
+import { select, confirm, input } from "@inquirer/prompts";
 import { CourseData, ModuleData } from "./types";
+
+export async function selectBrowser() {
+	return await input({message: "Select browser:"})
+}
 
 export async function selectCourseOrModulePrompt( courses: (CourseData | ModuleData)[] ) {
 	return await select<CourseData | ModuleData | null>( {

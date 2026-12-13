@@ -1,7 +1,7 @@
 import { launch, Page } from 'puppeteer-core';
 import * as readline from "node:readline";
 import { CourseData, ModuleData } from "./types";
-import { confirmPrompt, selectCourseOrModulePrompt } from "./prompts";
+import {confirmPrompt, selectBrowser, selectCourseOrModulePrompt} from "./prompts";
 
 const stdio = readline.createInterface( {
 	input: process.stdin,
@@ -40,7 +40,8 @@ async function login( page: Page ) {
 async function init() {
 	const browser = await launch( {
 		// executablePath: "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
-		executablePath: "/usr/bin/brave",
+		// executablePath: "/usr/bin/brave",
+		executablePath: await selectBrowser(),
 		headless: false,
 		defaultViewport: null, // Important: Set to null so Puppeteer doesn't override
 		args: [
